@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Real Bike Simulator</title>
+    <meta name="description" content="A 3D procedural motorcycle simulator featuring three unlockable bikes, missions, coins, endless highway biomes, garage customization, and realistic riding physics." />
+    <meta property="og:title" content="Real Bike Simulator" />
+    <meta property="og:description" content="A 3D procedural motorcycle simulator featuring three unlockable bikes, missions, coins, endless highway biomes, garage customization, and realistic riding physics." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/favicon_60687cdc.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/assets/aistudio/favicon_60687cdc.png" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/favicon_60687cdc.png" />
+    <link rel="shortcut icon" type="image/png" href="/assets/aistudio/favicon_60687cdc.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/favicon_60687cdc.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <!-- Full-viewport 3D WebGL mount -->
+    <div id="canvas-container" aria-label="Real Bike Simulator 3D Viewport"></div>
+
+    <!-- Loading screen (fades out automatically once 3D world is ready) -->
+    <div id="screen-loading" class="screen-loading" role="status" aria-live="polite">
+      <div class="loading-card">
+        <img src="/assets/aistudio/favicon_60687cdc.png" alt="Real Bike Simulator" class="loading-logo" width="96" height="96" />
+        <p class="loading-kicker">3D Highway Simulator</p>
+        <h1 class="loading-title">Real Bike Simulator</h1>
+        <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
+        <p id="loading-status" class="loading-status">Initializing 3D engine...</p>
+      </div>
+    </div>
+
+    <!-- Graceful fallback if WebGL context is unavailable -->
+    <div id="webgl-fallback" class="hidden">
+      <div class="fallback-card">
+        <h1>Real Bike Simulator</h1>
+        <p id="fallback-message">WebGL 3D graphics could not be initialized in this browser. Enable hardware acceleration or open in a modern browser to ride.</p>
+      </div>
+    </div>
+
+    <!-- START SCREEN (Live rotating 3D showcase behind) -->
+    <section id="screen-menu" class="overlay screen-menu" aria-label="Main Menu">
+      <div class="menu-scrim"></div>
+
+      <div class="menu-content">
+        <p class="menu-kicker">3D Highway Simulator</p>
+        <h1 class="menu-title">Real Bike<br />Simulator</h1>
+        <p class="menu-subtitle">Unlock three distinct motorcycles, complete highway missions, and carve through endless traffic day or night.</p>
+
+        <div class="mission-picker" aria-label="Select mission">
+          <div class="mission-picker-head">
+            <span>Select Mission</span>
+            <span class="coin-inline"><span class="coin-dot" aria-hidden="true"></span><strong id="menu-coins">150</strong> Coins</span>
+          </div>
+          <div id="menu-mission-list" class="mission-grid"></div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn btn-primary" type="button">Play</button>
+          <button id="btn-garage" class="btn btn-secondary" type="button">Garage</button>
+          <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+          <button id="btn-menu-fs" class="btn btn-secondary" type="button" title="Toggle Fullscreen">Fullscreen</button>
+        </div>
+
+        <div id="menu-records" class="menu-records" aria-label="Best records">
+          <span>Best Score <strong id="rec-best-score">0</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Top <strong id="rec-top-speed">0</strong> <span class="unit-speed">KM/H</span></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Total <strong id="rec-total-dist">0.00</strong> <span class="unit-dist">KM</span></span>
+        </div>
+      </div>
+
+      <div class="menu-bottom-bar">
+        <div class="menu-controls-summary">
+          <span><kbd>W</kbd>/<kbd>S</kbd> Throttle / Brake</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span><kbd>A</kbd>/<kbd>D</kbd> Steer</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span><kbd>Space</kbd> Handbrake</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span><kbd>C</kbd> Camera</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span><kbd>H</kbd> Horn</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GARAGE SCREEN (Collapsible bottom dock, unobstructed orbitable 3D bike) -->
+    <section id="screen-garage" class="overlay screen-garage hidden" aria-label="Garage Customization">
+      <header class="garage-top">
+        <div class="garage-heading">
+          <button id="btn-garage-back" class="btn-ghost" type="button">Back</button>
+          <div class="garage-title-wrap">
+            <h2 id="garage-bike-name" class="garage-bike-name">Strada 600</h2>
+            <p id="garage-bike-meta" class="garage-bike-meta">Naked Streetfighter · 599 cc Inline-4 · 124 HP</p>
+          </div>
+        </div>
+        <div class="garage-top-actions">
+          <div class="garage-coin-bank" aria-label="Coin balance">
+            <span class="coin-dot" aria-hidden="true"></span>
+            <strong id="garage-coins">150</strong>
+            <span class="coin-lbl">Coins</span>
+          </div>
+          <button id="btn-garage-rev" class="btn btn-secondary btn-sm" type="button">Rev Engine</button>
+          <button id="btn-garage-action" class="btn btn-primary btn-sm" type="button">Ride Now</button>
+        </div>
+      </header>
+
+      <p id="garage-status-note" class="garage-drag-hint">Drag to inspect bike</p>
+
+      <div id="garage-dock-wrap" class="garage-dock-wrap">
+        <button id="btn-garage-toggle" class="dock-toggle" type="button" aria-expanded="true">
+          Hide Controls
+        </button>
+
+        <div class="garage-dock">
+          <div class="dock-tabs" role="tablist" aria-label="Customization categories">
+            <button class="dock-tab active" data-tab="model" type="button" role="tab">Bikes</button>
+            <button class="dock-tab" data-tab="paint" type="button" role="tab">Paint</button>
+            <button class="dock-tab" data-tab="rims" type="button" role="tab">Rims</button>
+            <button class="dock-tab" data-tab="visor" type="button" role="tab">Visor</button>
+          </div>
+
+          <div class="dock-body">
+            <div class="dock-left">
+              <div id="garage-options" class="dock-options"></div>
+              <p id="garage-bike-desc" class="garage-bike-desc"></p>
+            </div>
+
+            <div class="dock-specs" aria-label="Bike specifications">
+              <div class="spec-row">
+                <span>Power</span>
+                <div class="spec-bar"><div id="spec-power-fill" class="spec-fill"></div></div>
+                <strong id="spec-power-val">124 HP</strong>
+              </div>
+              <div class="spec-row">
+                <span>Top Speed</span>
+                <div class="spec-bar"><div id="spec-speed-fill" class="spec-fill"></div></div>
+                <strong id="spec-speed-val">248 KM/H</strong>
+              </div>
+              <div class="spec-row">
+                <span>Handling</span>
+                <div class="spec-bar"><div id="spec-handling-fill" class="spec-fill"></div></div>
+                <strong id="spec-handling-val">98%</strong>
+              </div>
+              <div class="spec-row">
+                <span>Weight</span>
+                <div class="spec-bar"><div id="spec-weight-fill" class="spec-fill"></div></div>
+                <strong id="spec-weight-val">176 KG</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS MODAL -->
+    <section id="screen-settings" class="overlay screen-settings hidden" aria-label="Settings">
+      <div class="settings-panel">
+        <header class="settings-header">
+          <div>
+            <h2>Settings</h2>
+            <p class="settings-sub">Changes apply immediately and save automatically.</p>
+          </div>
+          <button id="btn-settings-close" class="btn-ghost" type="button">Close</button>
+        </header>
+
+        <div class="settings-grid">
+          <div class="setting-item">
+            <label>Time of Day</label>
+            <div id="set-time" class="seg-group">
+              <button data-value="midday" type="button">Day</button>
+              <button data-value="golden" type="button">Golden</button>
+              <button data-value="sunset" type="button">Sunset</button>
+              <button data-value="night" type="button">Night</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <label>Day/Night Cycle</label>
+            <div class="seg-group">
+              <button id="set-cycle-toggle" type="button">Manual</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <label>Graphics Quality</label>
+            <div id="set-graphics" class="seg-group">
+              <button data-value="low" type="button">Low</button>
+              <button data-value="medium" type="button">Medium</button>
+              <button data-value="high" type="button">High</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <label>Traffic Density</label>
+            <div id="set-traffic" class="seg-group">
+              <button data-value="off" type="button">Off</button>
+              <button data-value="light" type="button">Light</button>
+              <button data-value="normal" type="button">Normal</button>
+              <button data-value="heavy" type="button">Heavy</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <label>Transmission</label>
+            <div id="set-transmission" class="seg-group">
+              <button data-value="auto" type="button">Auto</button>
+              <button data-value="manual" type="button">Manual</button>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <label>Speed Unit</label>
+            <div id="set-unit" class="seg-group">
+              <button data-value="kmh" type="button">KM/H</button>
+              <button data-value="mph" type="button">MPH</button>
+            </div>
+          </div>
+
+          <div class="setting-item setting-full">
+            <label>Audio &amp; Hints</label>
+            <div class="seg-group">
+              <button id="set-mute-toggle" type="button">Sound On</button>
+              <button id="set-hint-toggle" type="button">Hints On</button>
+            </div>
+          </div>
+
+          <div class="setting-item setting-full">
+            <div class="slider-head">
+              <label for="set-volume">Master Volume</label>
+              <span id="set-volume-val" class="tabular">72%</span>
+            </div>
+            <input id="set-volume" type="range" min="0" max="100" step="1" value="72" />
+          </div>
+
+          <div class="setting-item setting-full">
+            <div class="slider-head">
+              <label for="set-sensitivity">Steering Sensitivity</label>
+              <span id="set-sensitivity-val" class="tabular">1.0x</span>
+            </div>
+            <input id="set-sensitivity" type="range" min="50" max="160" step="5" value="100" />
+          </div>
+
+          <div class="setting-item setting-full">
+            <div class="slider-head">
+              <label for="set-fov">Camera Field of View</label>
+              <span id="set-fov-val" class="tabular">60°</span>
+            </div>
+            <input id="set-fov" type="range" min="50" max="80" step="1" value="60" />
+          </div>
+        </div>
+
+        <footer class="settings-footer">
+          <button id="btn-reset-defaults" class="btn-ghost danger" type="button">Reset Defaults</button>
+          <button id="btn-settings-done" class="btn btn-primary btn-sm" type="button">Done</button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- IN-GAME HUD -->
+    <section id="screen-hud" class="overlay screen-hud hidden" aria-label="Riding HUD">
+      <div class="hud-top">
+        <div class="hud-left-stack">
+          <div class="hud-telemetry">
+            <span id="hud-zone" class="hud-zone">Downtown Expressway</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span>Dist <strong id="hud-dist">0.00</strong> <span class="unit-dist">KM</span></span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span class="coin-inline"><span class="coin-dot" aria-hidden="true"></span><strong id="hud-coins">150</strong></span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span>Score <strong id="hud-score">0</strong></span>
+          </div>
+
+          <div class="hud-mission-row">
+            <div class="mission-chip">
+              <div class="mission-chip-head">
+                <span id="hud-mission-name">Distance Target</span>
+                <strong id="hud-mission-stat">0.00 / 2.50 KM</strong>
+              </div>
+              <div class="mission-bar"><div id="hud-mission-fill" class="mission-fill"></div></div>
+            </div>
+            <div class="integrity-chip" title="Bike Integrity">
+              <span class="integrity-lbl">Integrity</span>
+              <div class="integrity-bar"><div id="hud-integrity-fill" class="integrity-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-utilities">
+          <button id="btn-hud-cam" class="hud-btn" type="button" title="Cycle Camera (C)">Cam: Chase</button>
+          <button id="btn-hud-time" class="hud-btn" type="button" title="Switch Day / Night (N)">Day/Night</button>
+          <button id="btn-hud-lights" class="hud-btn" type="button" title="Toggle Headlights (L)">Lights</button>
+          <button id="btn-hud-pad" class="hud-btn active" type="button" title="Toggle On-Screen Controls">Controls</button>
+          <button id="btn-hud-mute" class="hud-btn" type="button" title="Toggle Sound (M)">Audio</button>
+          <button id="btn-hud-fs" class="hud-btn" type="button" title="Toggle Fullscreen (F)">Full</button>
+          <button id="btn-hud-pause" class="hud-btn" type="button" title="Pause (Esc)">Pause</button>
+        </div>
+      </div>
+
+      <div id="hud-toast" class="hud-toast hidden">Near Miss</div>
+
+      <div id="hud-controls-hint" class="hud-hint">
+        <span><kbd>W</kbd>/<kbd>↑</kbd> Throttle</span>
+        <span><kbd>S</kbd>/<kbd>↓</kbd> Brake</span>
+        <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+        <span><kbd>Space</kbd> Handbrake</span>
+        <span><kbd>H</kbd> Horn</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span id="hud-manual-hint" class="hidden"><kbd>E</kbd>/<kbd>Q</kbd> Gear</span>
+      </div>
+
+      <!-- Motorsport Digital Speedometer & Arc Tachometer -->
+      <div class="hud-cluster" aria-label="Speedometer and Tachometer">
+        <svg class="tacho-svg" viewBox="0 0 220 128" width="220" height="128" aria-hidden="true">
+          <path class="tacho-track" d="M 22 108 A 88 88 0 0 1 198 108" fill="none" stroke-width="10" stroke-linecap="butt" />
+          <path id="tacho-redline" class="tacho-redline" d="M 176 47 A 88 88 0 0 1 198 108" fill="none" stroke-width="10" />
+          <path id="tacho-fill" class="tacho-fill" d="M 22 108 A 88 88 0 0 1 198 108" fill="none" stroke-width="10" stroke-dasharray="276" stroke-dashoffset="276" />
+        </svg>
+        <div class="cluster-readout">
+          <div id="hud-speed" class="speed-num">0</div>
+          <div class="speed-meta">
+            <span id="hud-speed-unit" class="unit-speed">KM/H</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span id="hud-gear" class="gear-num">1</span>
+          </div>
+          <div id="hud-rpm" class="rpm-num">1,450 RPM</div>
+        </div>
+      </div>
+
+      <!-- Responsive On-Screen Touch & Mouse Controls -->
+      <div id="touch-controls" class="touch-controls" aria-label="On-screen driving controls">
+        <div class="touch-left">
+          <button id="btn-touch-horn" data-ctrl="horn" class="touch-btn touch-horn" type="button" aria-label="Horn">Horn</button>
+          <div class="touch-steer-row">
+            <button data-ctrl="left" class="touch-btn touch-steer" type="button" aria-label="Steer Left">◀</button>
+            <button data-ctrl="right" class="touch-btn touch-steer" type="button" aria-label="Steer Right">▶</button>
+          </div>
+        </div>
+        <div class="touch-right">
+          <button data-ctrl="brake" class="touch-btn touch-brake" type="button" aria-label="Brake">Brake</button>
+          <button data-ctrl="throttle" class="touch-btn touch-gas" type="button" aria-label="Accelerate">Gas</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE MENU -->
+    <section id="screen-pause" class="overlay screen-pause hidden" aria-label="Pause Menu">
+      <div class="pause-panel">
+        <h2>Paused</h2>
+        <div class="pause-stats">
+          <span>Dist <strong id="pause-dist">0.00</strong> <span class="unit-dist">KM</span></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Score <strong id="pause-score">0</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>Top <strong id="pause-top">0</strong> <span class="unit-speed">KM/H</span></span>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-pause-resume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btn-pause-restart" class="btn btn-secondary" type="button">Restart</button>
+          <button id="btn-pause-garage" class="btn btn-secondary" type="button">Garage</button>
+          <button id="btn-pause-settings" class="btn btn-secondary" type="button">Settings</button>
+          <button id="btn-pause-menu" class="btn-ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME OVER / MISSION COMPLETE SCREEN -->
+    <section id="screen-gameover" class="overlay screen-gameover hidden" aria-label="Run Summary">
+      <div class="gameover-panel">
+        <p id="go-kicker" class="go-kicker">Run Finished</p>
+        <h2 id="go-title">Game Over</h2>
+        <p id="go-reason" class="go-reason">Your bike took too much damage.</p>
+
+        <div class="go-metrics">
+          <div class="go-metric">
+            <span>Score</span>
+            <strong id="go-score">0</strong>
+          </div>
+          <div class="go-metric">
+            <span>Best Score</span>
+            <strong id="go-best-score">0</strong>
+          </div>
+          <div class="go-metric">
+            <span>Coins Earned</span>
+            <strong id="go-coins">+0</strong>
+          </div>
+          <div class="go-metric">
+            <span>Distance</span>
+            <strong id="go-dist">0.00 KM</strong>
+          </div>
+        </div>
+
+        <div class="pause-actions">
+          <button id="btn-go-next" class="btn btn-primary hidden" type="button">Next Mission</button>
+          <button id="btn-go-retry" class="btn btn-primary" type="button">Ride Again</button>
+          <button id="btn-go-garage" class="btn btn-secondary" type="bu
