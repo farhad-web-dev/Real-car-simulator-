@@ -580,4 +580,706 @@ export class SportBike {
     seatShape.closePath();
     const seatGeo = new THREE.ExtrudeGeometry(seatShape, {
       depth: 0.22,
-      
+      bevelEnabled: true,
+      bevelThickness: 0.028,
+      bevelSize: 0.018,
+      bevelSegments: 3,
+    });
+    seatGeo.center();
+    seatGeo.rotateY(-Math.PI / 2);
+    const seat = new THREE.Mesh(seatGeo, this.mats.seatLeather);
+    seat.position.set(0, 0.79, 0.38);
+    this.bodyworkGroup.add(seat);
+
+    // Aggressive upswept tail section & rear seat cowl
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0.42, 0.75);
+    tailShape.lineTo(0.58, 0.84);
+    tailShape.bezierCurveTo(0.76, 0.96, 0.94, 1.02, 1.08, 1.01);
+    tailShape.lineTo(0.98, 0.89);
+    tailShape.lineTo(0.50, 0.72);
+    tailShape.closePath();
+
+    const tailGeo = new THREE.ExtrudeGeometry(tailShape, {
+      depth: 0.24,
+      bevelEnabled: true,
+      bevelThickness: 0.032,
+      bevelSize: 0.02,
+      bevelSegments: 4,
+    });
+    tailGeo.center();
+    tailGeo.rotateY(-Math.PI / 2);
+    const tail = new THREE.Mesh(tailGeo, this.mats.paintPrimary);
+    tail.position.set(0, 0.90, 0.78);
+    this.bodyworkGroup.add(tail);
+
+    // Accent racing stripe on tail cowl
+    const tailAccent = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.026, 0.32), this.mats.paintAccent);
+    tailAccent.position.set(0, 0.995, 0.82);
+    tailAccent.rotation.x = -0.24;
+    this.bodyworkGroup.add(tailAccent);
+
+    // Under-tail license plate fender
+    const fenderArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.022), this.mats.rubber);
+    fenderArm.position.set(0, 0.76, 1.06);
+    fenderArm.rotation.x = -0.52;
+    this.bodyworkGroup.add(fenderArm);
+
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.008), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    plate.position.set(0, 0.69, 1.12);
+    plate.rotation.x = -0.48;
+    this.bodyworkGroup.add(plate);
+
+    // Sculpted side fairings (left & right aero panels)
+    const fairingShape = new THREE.Shape();
+    fairingShape.moveTo(-0.74, 0.76);
+    fairingShape.bezierCurveTo(-0.62, 0.92, -0.38, 0.94, -0.22, 0.80);
+    fairingShape.lineTo(-0.04, 0.52);
+    fairingShape.lineTo(-0.16, 0.25);
+    fairingShape.lineTo(-0.48, 0.27);
+    fairingShape.bezierCurveTo(-0.66, 0.40, -0.74, 0.58, -0.74, 0.76);
+    fairingShape.closePath();
+
+    const fairingGeo = new THREE.ExtrudeGeometry(fairingShape, {
+      depth: 0.042,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.015,
+      bevelSegments: 3,
+    });
+    fairingGeo.rotateY(-Math.PI / 2);
+
+    this.winglets = [];
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(fairingGeo, this.mats.paintPrimary);
+      side.position.set(s * 0.23 + 0.021, 0, 0);
+      this.bodyworkGroup.add(side);
+
+      // Contrast lower fairing graphic blade
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.14, 0.46), this.mats.paintSecondary);
+      blade.position.set(s * 0.272, 0.52, -0.34);
+      blade.rotation.x = -0.45;
+      this.bodyworkGroup.add(blade);
+
+      // Crisp white accent stripe
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.032, 0.52), this.mats.paintAccent);
+      stripe.position.set(s * 0.28, 0.65, -0.38);
+      stripe.rotation.x = -0.36;
+      this.bodyworkGroup.add(stripe);
+
+      // MotoGP-style carbon aero winglet
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.016, 0.18), this.mats.carbon);
+      wing.position.set(s * 0.29, 0.72, -0.60);
+      wing.rotation.z = s * -0.18;
+      wing.rotation.y = s * -0.14;
+      wing.rotation.x = -0.22;
+      this.bodyworkGroup.add(wing);
+      this.winglets.push(wing);
+    }
+
+    // Belly pan lower cowl wrapping under exhaust
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.72), this.mats.paintSecondary);
+    belly.position.set(0, 0.23, -0.10);
+    this.bodyworkGroup.add(belly);
+
+    // Track full-fairing parts so Strada 600 (naked streetfighter) can hide them cleanly
+    this.fairedParts = [];
+    this.superbikeParts = [];
+    this.nakedParts = new THREE.Group();
+    this.chassisGroup.add(this.nakedParts);
+
+    // Move fairing blades/sides into fairedParts via tagging
+    this.bodyworkGroup.children.forEach((child) => {
+      if (child !== tank && child !== tankStripe && child !== cap && child !== seat && child !== tail && child !== tailAccent && child !== fenderArm && child !== plate) {
+        this.fairedParts.push(child);
+      }
+    });
+
+    // Aerodynamic front nose cowl
+    const noseShape = new THREE.Shape();
+    noseShape.moveTo(-0.24, 0.0);
+    noseShape.lineTo(0.24, 0.0);
+    noseShape.lineTo(0.19, 0.24);
+    noseShape.lineTo(0.0, 0.32);
+    noseShape.lineTo(-0.19, 0.24);
+    noseShape.closePath();
+
+    const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
+      depth: 0.34,
+      bevelEnabled: true,
+      bevelThickness: 0.035,
+      bevelSize: 0.025,
+      bevelSegments: 4,
+    });
+    noseGeo.center();
+    const nose = new THREE.Mesh(noseGeo, this.mats.paintPrimary);
+    nose.position.set(0, 0.85, -0.64);
+    nose.rotation.x = 0.56;
+    this.bodyworkGroup.add(nose);
+
+    // Central Ram-Air intake duct recess
+    const duct = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.08), this.mats.rubber);
+    duct.position.set(0, 0.785, -0.845);
+    this.bodyworkGroup.add(duct);
+
+    // Double-bubble tinted windscreen
+    const screenGeo = new THREE.CylinderGeometry(0.21, 0.24, 0.40, 20, 1, true, -0.95, 1.9);
+    const windscreen = new THREE.Mesh(screenGeo, this.mats.windscreen);
+    windscreen.material.side = THREE.DoubleSide;
+    windscreen.position.set(0, 1.07, -0.58);
+    windscreen.rotation.x = -0.86;
+    windscreen.rotation.y = Math.PI;
+    windscreen.userData.noShadow = true;
+    this.bodyworkGroup.add(windscreen);
+
+    // Wing mirrors on fairing stalks
+    for (const s of [-1, 1]) {
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.028), this.mats.carbon);
+      stalk.position.set(s * 0.25, 1.08, -0.58);
+      stalk.rotation.z = s * -0.52;
+      this.bodyworkGroup.add(stalk);
+
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.068, 0.048), this.mats.paintSecondary);
+      housing.position.set(s * 0.34, 1.135, -0.58);
+      housing.rotation.y = s * -0.22;
+      this.bodyworkGroup.add(housing);
+
+      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.052), this.mats.chrome);
+      mirrorGlass.position.set(s * 0.34, 1.135, -0.554);
+      mirrorGlass.rotation.y = s * -0.22;
+      this.bodyworkGroup.add(mirrorGlass);
+      this.fairedParts.push(stalk, housing, mirrorGlass);
+    }
+
+    // Track nose cowl, duct, and windscreen as faired parts
+    this.fairedParts.push(nose, duct, windscreen);
+
+    // 1. NAKED STREETFIGHTER parts (Strada 600) — exposed radiator shrouds, round twin-pod headlight, flyscreen
+    const podHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.15, 18), this.mats.engineDark);
+    podHousing.rotation.x = Math.PI / 2;
+    podHousing.position.set(0, 0.86, -0.66);
+    this.nakedParts.add(podHousing);
+
+    const ringBezel = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 10, 24), this.mats.paintAccent);
+    ringBezel.position.set(0, 0.86, -0.735);
+    this.nakedParts.add(ringBezel);
+
+    const roundLens = new THREE.Mesh(new THREE.CircleGeometry(0.106, 22), this.mats.headlightLens);
+    roundLens.rotation.y = Math.PI;
+    roundLens.position.set(0, 0.86, -0.736);
+    this.nakedParts.add(roundLens);
+
+    const flyScreen = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.018), this.mats.carbon);
+    flyScreen.position.set(0, 1.03, -0.62);
+    flyScreen.rotation.x = -0.55;
+    this.nakedParts.add(flyScreen);
+
+    for (const s of [-1, 1]) {
+      const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.34), this.mats.paintPrimary);
+      shroud.position.set(s * 0.21, 0.72, -0.34);
+      shroud.rotation.x = 0.28;
+      shroud.rotation.z = s * -0.14;
+      this.nakedParts.add(shroud);
+
+      const frameTube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.44, 10), this.mats.paintAccent);
+      frameTube.position.set(s * 0.195, 0.62, -0.14);
+      frameTube.rotation.x = 1.08;
+      this.nakedParts.add(frameTube);
+
+      const barMirrorStalk = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.12, 0.016), this.mats.engineDark);
+      barMirrorStalk.position.set(s * 0.34, 1.03, -0.44);
+      barMirrorStalk.rotation.z = s * -0.35;
+      this.nakedParts.add(barMirrorStalk);
+
+      const barMirrorHead = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.018, 16), this.mats.engineDark);
+      barMirrorHead.rotation.x = Math.PI / 2;
+      barMirrorHead.position.set(s * 0.39, 1.08, -0.44);
+      this.nakedParts.add(barMirrorHead);
+    }
+    this.nakedParts.visible = false;
+
+    // 2. SUPERBIKE flagship aero kit (Apex R1000) — bi-plane lower wings, tail spoiler, left-side twin tip
+    for (const s of [-1, 1]) {
+      const lowerWing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.22), this.mats.carbon);
+      lowerWing.position.set(s * 0.31, 0.60, -0.58);
+      lowerWing.rotation.z = s * -0.22;
+      lowerWing.rotation.x = -0.28;
+      this.bodyworkGroup.add(lowerWing);
+      this.superbikeParts.push(lowerWing);
+
+      const wingEndplate = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.15, 0.20), this.mats.paintAccent);
+      wingEndplate.position.set(s * 0.39, 0.66, -0.59);
+      this.bodyworkGroup.add(wingEndplate);
+      this.superbikeParts.push(wingEndplate);
+    }
+    const rearWing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.11), this.mats.carbon);
+    rearWing.position.set(0, 1.05, 0.96);
+    rearWing.rotation.x = 0.24;
+    this.bodyworkGroup.add(rearWing);
+    this.superbikeParts.push(rearWing);
+
+    const dualCan = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.042, 0.36, 16), this.mats.titanium);
+    dualCan.position.set(-0.255, 0.49, 0.81);
+    dualCan.rotation.x = Math.PI * 0.38;
+    this.bodyworkGroup.add(dualCan);
+    this.superbikeParts.push(dualCan);
+    this.superbikeParts.forEach((p) => { p.visible = false; });
+  }
+
+  _buildSteeringAssembly() {
+    // Steering column pivots around steering head tube angled at 24° rake
+    this.steeringPivot = new THREE.Group();
+    this.steeringPivot.position.set(0, 0.80, -0.44);
+    this.steeringPivot.rotation.x = 0.36; // fork rake angle
+    this.chassisGroup.add(this.steeringPivot);
+
+    // Inner counter-rotated group keeps handlebars/wheel properly aligned
+    this.steerGroup = new THREE.Group();
+    this.steeringPivot.add(this.steerGroup);
+
+    // Top & bottom triple clamps (yokes)
+    for (const hy of [0.10, -0.10]) {
+      const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.032, 0.10), this.mats.frameMetal);
+      yoke.position.set(0, hy, -0.02);
+      this.steerGroup.add(yoke);
+    }
+
+    // Inverted USD Golden Fork Tubes + Lower Chrome Stanchions
+    for (const s of [-1, 1]) {
+      const upperTube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.42, 16), this.mats.goldFork);
+      upperTube.position.set(s * 0.118, -0.08, -0.03);
+      this.steerGroup.add(upperTube);
+
+      const lowerSlider = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.32, 14), this.mats.chrome);
+      lowerSlider.position.set(s * 0.118, -0.40, -0.03);
+      this.steerGroup.add(lowerSlider);
+
+      // Fork foot & radial brake caliper
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.075, 0.075), this.mats.frameMetal);
+      foot.position.set(s * 0.118, -0.525, -0.03);
+      this.steerGroup.add(foot);
+
+      const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.095, 0.075), this.mats.caliper);
+      caliper.position.set(s * 0.11, -0.47, 0.09);
+      this.steerGroup.add(caliper);
+    }
+
+    // Carbon front fender hugging front wheel
+    const fenderGeo = new THREE.CylinderGeometry(0.345, 0.345, 0.14, 20, 1, true, -0.9, 1.85);
+    fenderGeo.rotateZ(Math.PI / 2);
+    const fender = new THREE.Mesh(fenderGeo, this.mats.carbon);
+    fender.material.side = THREE.DoubleSide;
+    fender.position.set(0, -0.52, -0.04);
+    fender.rotation.x = -0.36;
+    this.steerGroup.add(fender);
+
+    // Front wheel placed directly along fork axis so it meets ground at y = 0
+    this.frontWheel = this._createWheel(this.frontWheelRadius, 0.14, true);
+    this.frontWheel.position.set(0, -0.52, -0.04);
+    this.frontWheel.rotation.x = -0.36;
+    this.steerGroup.add(this.frontWheel);
+
+    // Front axle bolt
+    const frontAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.27, 14), this.mats.chrome);
+    frontAxle.rotation.z = Math.PI / 2;
+    frontAxle.position.set(0, -0.52, -0.04);
+    this.steerGroup.add(frontAxle);
+
+    // Clip-on sport handlebars, rubber grips, levers & brake fluid cup
+    for (const s of [-1, 1]) {
+      const barGroup = new THREE.Group();
+      barGroup.position.set(s * 0.125, 0.11, 0.01);
+      barGroup.rotation.y = s * -0.34;
+      barGroup.rotation.z = s * -0.14;
+
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.26, 12), this.mats.frameMetal);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.x = s * 0.12;
+      barGroup.add(bar);
+
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 12), this.mats.rubber);
+      grip.rotation.z = Math.PI / 2;
+      grip.position.x = s * 0.19;
+      barGroup.add(grip);
+
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.016), this.mats.rotor);
+      lever.position.set(s * 0.18, -0.004, -0.052);
+      lever.rotation.y = s * 0.18;
+      barGroup.add(lever);
+
+      const barEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.025, 12), this.mats.paintPrimary);
+      barEnd.rotation.z = Math.PI / 2;
+      barEnd.position.x = s * 0.265;
+      barGroup.add(barEnd);
+
+      this.steerGroup.add(barGroup);
+    }
+
+    // Small brake fluid reservoir on right clip-on
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.018, 0.04, 12), this.mats.windscreen);
+    cup.position.set(0.20, 0.155, -0.05);
+    this.steerGroup.add(cup);
+  }
+
+  _buildCockpitAndLights() {
+    // Live TFT Digital Instrument Cluster behind windscreen
+    const dashBezel = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.098, 0.024), this.mats.rubber);
+    dashBezel.position.set(0, 0.995, -0.535);
+    dashBezel.rotation.x = -0.46;
+    this.chassisGroup.add(dashBezel);
+
+    const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.082), this.mats.dashScreen);
+    screenMesh.position.set(0, 0.998, -0.522);
+    screenMesh.rotation.x = -0.46;
+    screenMesh.userData.noShadow = true;
+    this.chassisGroup.add(screenMesh);
+
+    // Twin angular LED headlights + DRL brow strips
+    this.headlightSprites = [];
+    this.sportHeadlightMeshes = [];
+    for (const s of [-1, 1]) {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.046, 0.03), this.mats.headlightLens);
+      lens.position.set(s * 0.125, 0.805, -0.825);
+      lens.rotation.y = s * -0.26;
+      lens.rotation.z = s * 0.14;
+      this.chassisGroup.add(lens);
+      this.sportHeadlightMeshes.push(lens);
+
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.012, 0.02), this.mats.drlStrip);
+      drl.position.set(s * 0.13, 0.842, -0.818);
+      drl.rotation.y = s * -0.26;
+      drl.rotation.z = s * 0.22;
+      this.chassisGroup.add(drl);
+      this.sportHeadlightMeshes.push(drl);
+
+      const spriteMat = new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xfff4d6,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const glow = new THREE.Sprite(spriteMat);
+      glow.position.set(s * 0.13, 0.805, -0.86);
+      glow.scale.set(0.45, 0.35, 1);
+      glow.userData.noShadow = true;
+      this.chassisGroup.add(glow);
+      this.headlightSprites.push(glow);
+    }
+
+    // Rear signature LED taillight + brake glow sprite
+    const tailLed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.032, 0.025), this.mats.tailLight);
+    tailLed.position.set(0, 0.945, 1.045);
+    tailLed.rotation.x = 0.22;
+    this.chassisGroup.add(tailLed);
+
+    const tailGlowMat = new THREE.SpriteMaterial({
+      map: this.redGlowTex,
+      color: 0xff2a2a,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.tailGlowSprite = new THREE.Sprite(tailGlowMat);
+    this.tailGlowSprite.position.set(0, 0.945, 1.08);
+    this.tailGlowSprite.scale.set(0.55, 0.32, 1);
+    this.tailGlowSprite.userData.noShadow = true;
+    this.chassisGroup.add(this.tailGlowSprite);
+
+    // Rear turn signal stalks
+    for (const s of [-1, 1]) {
+      const sig = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 0.026), this.mats.turnSignal);
+      sig.position.set(s * 0.125, 0.77, 1.05);
+      this.chassisGroup.add(sig);
+    }
+  }
+
+  _buildHeadlightBeams() {
+    // Dynamic SpotLight shining down the highway in Dusk/Night mode
+    this.headlightSpot = new THREE.SpotLight(0xfff1d4, 0, 58, Math.PI * 0.24, 0.55, 1.2);
+    this.headlightSpot.position.set(0, 0.84, -0.82);
+    this.headlightSpot.target.position.set(0, -0.2, -26);
+    this.headlightSpot.castShadow = false;
+    this.chassisGroup.add(this.headlightSpot);
+    this.chassisGroup.add(this.headlightSpot.target);
+
+    // Subtle volumetric-like road beam cone for crisp night readability
+    const coneGeo = new THREE.ConeGeometry(4.2, 20, 20, 1, true);
+    coneGeo.rotateX(Math.PI / 2);
+    coneGeo.translate(0, 0, -10);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3d1,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    this.lightBeamMesh = new THREE.Mesh(coneGeo, coneMat);
+    this.lightBeamMesh.position.set(0, 0.78, -0.85);
+    this.lightBeamMesh.rotation.x = -0.05;
+    this.lightBeamMesh.userData.noShadow = true;
+    this.chassisGroup.add(this.lightBeamMesh);
+  }
+
+  _buildRider() {
+    // Articulated sportbike rider leaning dynamically in turns & tucking at high speed
+    this.riderRoot = new THREE.Group();
+    this.riderRoot.position.set(0, 0.83, 0.34);
+    this.chassisGroup.add(this.riderRoot);
+
+    // Pelvis / hips seated on saddle
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.16, 0.24), this.mats.riderSuit);
+    hips.position.set(0, 0.06, 0.04);
+    this.riderRoot.add(hips);
+
+    // Legs & boots gripping tank / resting on rearset pegs
+    for (const s of [-1, 1]) {
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.28, 6, 12), this.mats.riderSuit);
+      thigh.position.set(s * 0.165, 0.02, -0.14);
+      thigh.rotation.x = -Math.PI * 0.42;
+      thigh.rotation.z = s * 0.12;
+      this.riderRoot.add(thigh);
+
+      const kneeSlider = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.068, 0.088), this.mats.riderAccent);
+      kneeSlider.position.set(s * 0.23, -0.04, -0.25);
+      this.riderRoot.add(kneeSlider);
+
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.28, 6, 12), this.mats.riderSuit);
+      shin.position.set(s * 0.20, -0.22, -0.12);
+      shin.rotation.x = Math.PI * 0.28;
+      this.riderRoot.add(shin);
+
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.08, 0.20), this.mats.rubber);
+      boot.position.set(s * 0.24, -0.40, 0.02);
+      boot.rotation.x = 0.15;
+      this.riderRoot.add(boot);
+    }
+
+    // Upper torso group tilts forward for aerodynamic tuck & shifts laterally in leans
+    this.riderTorso = new THREE.Group();
+    this.riderTorso.position.set(0, 0.12, 0.0);
+    this.riderRoot.add(this.riderTorso);
+
+    // Racing leather chest & back
+    const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.28, 8, 14), this.mats.riderSuit);
+    chest.scale.set(1.12, 1.0, 0.78);
+    chest.position.set(0, 0.24, -0.18);
+    chest.rotation.x = -0.92;
+    this.riderTorso.add(chest);
+
+    // Accent shoulder/chest aero hump
+    const backHump = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.16, 6, 12), this.mats.riderAccent);
+    backHump.position.set(0, 0.34, -0.06);
+    backHump.rotation.x = -0.96;
+    this.riderTorso.add(backHump);
+
+    // Arms reaching forward to clip-on handlebars
+    for (const s of [-1, 1]) {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 12), this.mats.riderAccent);
+      shoulder.position.set(s * 0.20, 0.36, -0.32);
+      this.riderTorso.add(shoulder);
+
+      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.20, 6, 10), this.mats.riderSuit);
+      upperArm.position.set(s * 0.245, 0.26, -0.44);
+      upperArm.rotation.x = -0.85;
+      upperArm.rotation.z = s * -0.18;
+      this.riderTorso.add(upperArm);
+
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.20, 6, 10), this.mats.riderSuit);
+      forearm.position.set(s * 0.255, 0.14, -0.58);
+      forearm.rotation.x = -1.25;
+      forearm.rotation.z = s * -0.10;
+      this.riderTorso.add(forearm);
+
+      const glove = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.05, 0.085), this.mats.riderAccent);
+      glove.position.set(s * 0.24, 0.08, -0.68);
+      this.riderTorso.add(glove);
+    }
+
+    // Full-face aerodynamic racing helmet
+    this.helmetGroup = new THREE.Group();
+    this.helmetGroup.position.set(0, 0.50, -0.40);
+    this.riderTorso.add(this.helmetGroup);
+
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.145, 22, 18), this.mats.helmetShell);
+    shell.scale.set(0.95, 1.0, 1.16);
+    this.helmetGroup.add(shell);
+
+    // Sculpted chin bar
+    const chin = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.095, 0.12), this.mats.helmetShell);
+    chin.position.set(0, -0.068, -0.105);
+    this.helmetGroup.add(chin);
+
+    // Glossy iridium visor
+    const visorGeo = new THREE.SphereGeometry(0.148, 18, 14, -Math.PI * 0.84, Math.PI * 0.68, Math.PI * 0.3, Math.PI * 0.32);
+    const visor = new THREE.Mesh(visorGeo, this.mats.helmetVisor);
+    visor.scale.set(0.95, 1.0, 1.16);
+    visor.rotation.y = Math.PI * 0.5;
+    this.helmetGroup.add(visor);
+
+    // Rear helmet aero spoiler
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.095), this.mats.paintSecondary);
+    spoiler.position.set(0, 0.055, 0.145);
+    spoiler.rotation.x = 0.28;
+    this.helmetGroup.add(spoiler);
+
+    // Racing stripe across top of helmet
+    const hStripe = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.015, 0.22), this.mats.riderAccent);
+    hStripe.position.set(0, 0.142, 0.01);
+    this.helmetGroup.add(hStripe);
+  }
+
+  applyCustomization({ bikeId, paintId, rimId, visorId }) {
+    const model = getBikeModel(bikeId);
+    const paint = getPaintPreset(paintId);
+    const rim = getRimPreset(rimId);
+    const visor = getVisorPreset(visorId);
+
+    this.currentModel = model;
+
+    this.mats.paintPrimary.color.set(paint.primary);
+    this.mats.paintPrimary.metalness = paint.metalness;
+    this.mats.paintPrimary.roughness = paint.roughness;
+    this.mats.paintSecondary.color.set(paint.secondary);
+    this.mats.paintAccent.color.set(paint.accent);
+    this.mats.riderAccent.color.set(paint.primary);
+
+    this.mats.rim.color.set(rim.color);
+    this.mats.rim.metalness = rim.metalness;
+    this.mats.rim.roughness = rim.roughness;
+    this.mats.caliper.color.set(rim.id === 'matte_black' ? paint.primary : rim.color);
+
+    this.mats.helmetVisor.color.set(visor.color);
+    this.mats.helmetVisor.emissive.set(visor.emissive);
+    this.mats.helmetVisor.roughness = visor.roughness;
+    this.mats.helmetVisor.metalness = visor.metalness;
+
+    // Distinct 3D silhouette & aero kit per motorcycle model
+    const style = model.bodyStyle || 'supersport';
+    const isNaked = style === 'naked';
+    const isSuper = style === 'superbike';
+
+    this.fairedParts.forEach((p) => {
+      p.visible = !isNaked;
+    });
+    this.nakedParts.visible = isNaked;
+    this.sportHeadlightMeshes.forEach((m) => {
+      m.visible = !isNaked;
+    });
+    this.headlightSprites.forEach((sp, idx) => {
+      if (isNaked) {
+        sp.position.set(0, 0.86, -0.78);
+        sp.scale.set(idx === 0 ? 0.56 : 0.01, idx === 0 ? 0.52 : 0.01, 1);
+      } else {
+        const s = idx === 0 ? -1 : 1;
+        sp.position.set(s * 0.13, 0.805, -0.86);
+        sp.scale.set(0.45, 0.35, 1);
+      }
+    });
+    this.superbikeParts.forEach((p) => {
+      p.visible = isSuper;
+    });
+
+    const wingScale = isSuper ? 1.2 : style === 'supersport' ? 0.88 : 0.0;
+    this.winglets.forEach((w) => {
+      w.visible = !isNaked && wingScale > 0.1;
+      w.scale.set(wingScale, 1, wingScale);
+    });
+
+    // Subtle visual stance difference across the three bikes
+    this.bodyworkGroup.scale.set(isSuper ? 1.07 : isNaked ? 0.94 : 0.99, 1, isSuper ? 1.03 : 1.0);
+    this.rearWheel.scale.set(isSuper ? 1.12 : isNaked ? 0.94 : 1.02, 1, 1);
+    this.riderBaseTuck = isNaked ? -0.14 : isSuper ? 0.06 : 0.0;
+  }
+
+  setShowroomMode(enabled) {
+    this.standGroup.visible = enabled;
+    // Slight lean-back upright stance when on paddock stand
+    if (enabled) {
+      this.leanGroup.rotation.z = 0;
+      this.pitchGroup.rotation.x = 0;
+      this.steerGroup.rotation.y = 0.08;
+      this.riderRoot.visible = true;
+    }
+  }
+
+  setRiderVisible(visible) {
+    this.riderRoot.visible = visible;
+  }
+
+  setHeadlights(on, nightFactor = 0) {
+    this.headlightsOn = on;
+    this.mats.headlightLens.emissiveIntensity = on ? 2.4 : 0.25;
+    this.mats.drlStrip.emissiveIntensity = on ? 2.8 : 0.9;
+    this.headlightSprites.forEach((sp) => {
+      sp.material.opacity = on ? 0.45 + nightFactor * 0.45 : 0.08;
+    });
+
+    if (this.headlightSpot) {
+      this.headlightSpot.intensity = on ? 2.0 + nightFactor * 26.0 : 0.0;
+    }
+    if (this.lightBeamMesh) {
+      this.lightBeamMesh.material.opacity = on ? nightFactor * 0.095 : 0.0;
+    }
+  }
+
+  updateVisuals({
+    speedMs = 0,
+    leanAngle = 0,
+    steerVisual = 0,
+    pitchAngle = 0,
+    suspensionOffset = 0,
+    braking = 0,
+    tuck = 0,
+    rpm = 1400,
+    gear = 1,
+    unit = 'kmh',
+    nightFactor = 0,
+    dt = 0.016,
+  }) {
+    // Rotate wheels accurately based on forward velocity
+    const frontDelta = (speedMs / this.frontWheelRadius) * dt;
+    const rearDelta = (speedMs / this.rearWheelRadius) * dt;
+    this.frontWheel.rotation.x -= frontDelta;
+    this.rearWheel.rotation.x -= rearDelta;
+
+    // Smooth lean, pitch, and vertical suspension travel (keeps bottom tire patch grounded at y = 0)
+    this.leanGroup.rotation.z = leanAngle;
+    this.pitchGroup.rotation.x = pitchAngle;
+    this.pitchGroup.position.y = 0.34 + suspensionOffset;
+    this.steerGroup.rotation.y = steerVisual;
+
+    // Subtle rider articulation: leans into corner, upright on naked streetfighter, tucked on superbike
+    const speedTuck = Math.min(1, Math.max(tuck, (speedMs * 3.6 - 110) / 160));
+    const baseTuck = this.riderBaseTuck || 0;
+    this.riderTorso.rotation.x = -(0.04 + Math.max(-0.14, baseTuck + speedTuck * 0.24));
+    this.riderTorso.position.x = -leanAngle * 0.22;
+    this.helmetGroup.rotation.x = Math.max(-0.06, baseTuck * 0.4 + speedTuck * 0.18);
+    this.helmetGroup.rotation.z = leanAngle * 0.24;
+    this.helmetGroup.rotation.y = steerVisual * 0.45;
+
+    // Brake taillight intensity
+    const brakeIntensity = 1.1 + braking * 3.8 + nightFactor * 0.8;
+    this.mats.tailLight.emissiveIntensity = brakeIntensity;
+    this.tailGlowSprite.material.opacity = 0.28 + braking * 0.56 + nightFactor * 0.16;
+    this.tailGlowSprite.scale.setScalar(0.48 + braking * 0.28);
+
+    // Subtle contact shadow offset with lean
+    this.contactShadow.position.x = -leanAngle * 0.28;
+    this.contactShadow.material.opacity = 0.54 - nightFactor * 0.22;
+
+    // Update live TFT dashboard display
+    this.dashboard.update({
+      speedKmh: speedMs * 3.6,
+      rpm,
+      maxRpm: this.currentModel.maxRpm,
+      redlineRpm: this.currentModel.redlineRpm,
+      gear,
+      unit,
+      headlightsOn: this.headlightsOn,
+    });
+  }
+}
