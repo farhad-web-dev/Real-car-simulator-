@@ -416,7 +416,8 @@
     <script>
       window.addEventListener('error', (e) => {
         const el = document.getElementById('loading-status');
-        if (el) el.textContent = 'Error: ' + (e.message || e.filename || 'Script error');
+        const file = (e.filename || '').split('/').pop();
+        if (el) el.textContent = `Error: ${e.message} (${file || 'script'}:${e.lineno || '?'})`;
       });
       window.addEventListener('unhandledrejection', (e) => {
         const el = document.getElementById('loading-status');
