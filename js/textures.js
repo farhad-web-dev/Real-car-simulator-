@@ -760,7 +760,6 @@ export function createShowroomPlatformTexture(maxAniso = 8) {
   return tex;
 }
 
-}
 
 export function createShowroomPlatformTexture(maxAniso = 8) {
   const size = 512;
