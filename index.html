@@ -8,16 +8,24 @@
     <meta property="og:title" content="Real Bike Simulator" />
     <meta property="og:description" content="A 3D procedural motorcycle simulator featuring three unlockable bikes, missions, coins, endless highway biomes, garage customization, and realistic riding physics." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/assets/aistudio/favicon_60687cdc.png" />
+    <meta property="og:image" content="./favicon.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="/assets/aistudio/favicon_60687cdc.png" />
-    <link rel="icon" type="image/png" href="/assets/aistudio/favicon_60687cdc.png" />
-    <link rel="shortcut icon" type="image/png" href="/assets/aistudio/favicon_60687cdc.png" />
-    <link rel="apple-touch-icon" href="/assets/aistudio/favicon_60687cdc.png" />
+    <meta name="twitter:image" content="./favicon.png" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="shortcut icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./css/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
     <!-- Full-viewport 3D WebGL mount -->
@@ -26,7 +34,7 @@
     <!-- Loading screen (fades out automatically once 3D world is ready) -->
     <div id="screen-loading" class="screen-loading" role="status" aria-live="polite">
       <div class="loading-card">
-        <img src="/assets/aistudio/favicon_60687cdc.png" alt="Real Bike Simulator" class="loading-logo" width="96" height="96" />
+        <img src="./favicon.png" alt="Real Bike Simulator" class="loading-logo" width="96" height="96" />
         <p class="loading-kicker">3D Highway Simulator</p>
         <h1 class="loading-title">Real Bike Simulator</h1>
         <div class="loading-bar"><div id="loading-fill" class="loading-fill"></div></div>
@@ -399,4 +407,12 @@
         <div class="pause-actions">
           <button id="btn-go-next" class="btn btn-primary hidden" type="button">Next Mission</button>
           <button id="btn-go-retry" class="btn btn-primary" type="button">Ride Again</button>
-          <button id="btn-go-garage" class="btn btn-secondary" type="bu
+          <button id="btn-go-garage" class="btn btn-secondary" type="button">Garage</button>
+          <button id="btn-go-menu" class="btn-ghost" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
