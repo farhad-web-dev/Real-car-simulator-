@@ -413,6 +413,16 @@
       </div>
     </section>
 
-    <script type="module" src="./js/main.js"></script>
+    <script>
+      window.addEventListener('error', (e) => {
+        const el = document.getElementById('loading-status');
+        if (el) el.textContent = 'Error: ' + (e.message || e.filename || 'Script error');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const el = document.getElementById('loading-status');
+        if (el) el.textContent = 'Promise Error: ' + (e.reason?.message || e.reason);
+      });
+    </script>
+    <script type="module" src="./js/main.js?v=6"></script>
   </body>
 </html>
