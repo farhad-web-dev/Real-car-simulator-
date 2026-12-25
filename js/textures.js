@@ -758,10 +758,7 @@ export function createShowroomPlatformTexture(maxAniso = 8) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.max(1, maxAniso);
   return tex;
-}
 
-
-export function createShowroomPlatformTexture(maxAniso = 8) {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
