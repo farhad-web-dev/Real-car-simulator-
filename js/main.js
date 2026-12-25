@@ -164,14 +164,13 @@ class RealBikeSimulator {
       this.ui.updateFullscreenState(this._isFullscreen(), this._canFullscreen());
       this.ui.setLoading(100, 'Ready to ride!');
       this.ui.hideLoading();
+      this.clock = new THREE.Clock();
+      this._startLoop();
     } catch (err) {
       console.error('Initialization failed:', err);
-      this.ui.showFallback('Could not start the 3D simulator on this device. Please refresh the page or update your browser.');
+      this.ui?.showFallback(`Init error: ${err?.message || err}`);
       return;
     }
-
-    this.clock = new THREE.Clock();
-    this._startLoop();
   }
 
   _initRenderer() {
@@ -647,7 +646,6 @@ class RealBikeSimulator {
     this.audio.unlock();
     this.audio.playClick();
     this._clearAllInputs();
-    // Always equip an owned bike when entering play
     if (!this.saved.progress.unlockedBikes.includes(this.saved.customization.bikeId)) {
       this.saved.customization.bikeId = this.saved.progress.unlockedBikes[0];
     }
@@ -1040,4 +1038,332 @@ class RealBikeSimulator {
     this.ui.tickToast(dt);
 
     // Sync smooth lighting transition into renderer exposure & bike headlights
-    if (this.world.
+    if (this.world.lightState) {
+      this.renderer.toneMappingExposure = this.world.lightState.exposure;
+      this.scene.environmentIntensity = this.world.lightState.envIntensity;
+      this.nightFactor = this.world.lightState.nightFactor;
+      this.bike.setHeadlights(this.headlightsOn, this.nightFactor);
+    }
+
+    // Automatic day -> golden -> sunset -> night cycling when enabled
+    if (this.saved.settings.autoDayNight && this.mode === 'playing') {
+      this.autoCycleTimer += dt;
+      if (this.autoCycleTimer >= 24) {
+        this.autoCycleTimer = 0;
+        const idx = TIME_ORDER.indexOf(this.saved.settings.timeOfDay);
+        this.saved.settings.timeOfDay = TIME_ORDER[(idx + 1) % TIME_ORDER.length];
+        const gfx = GRAPHICS_PRESETS[this.saved.settings.graphics] || GRAPHICS_PRESETS.high;
+        const preset = this.world.applyTimeOfDay(this.saved.settings.timeOfDay, gfx.fogScale, false);
+        if (preset.headlightAuto) this.headlightsOn = true;
+        this.ui.syncSettings(this.saved.settings);
+      }
+    }
+
+    const combinedInput = {
+      throttle: this.keys.throttle || this.touchInput.throttle,
+      brake: this.keys.brake || this.touchInput.brake,
+      left: this.keys.left || this.touchInput.left,
+      right: this.keys.right || this.touchInput.right,
+      tuck: this.keys.tuck,
+      handbrake: this.keys.handbrake,
+    };
+
+    if (this.mode === 'playing') {
+      const mission = getMission(this.saved.progress.selectedMissionId);
+      const trafficDensity = mission.trafficDensity || this.saved.settings.trafficDensity;
+      const traffic = this.world.getActiveTraffic();
+      const obstacles = this.world.getActiveObstacles();
+      const zone = this.world.getZoneAtZ(this.physics.z);
+
+      this.physics.update(combinedInput, dt, traffic, obstacles, this.saved.settings, zone);
+      const snap = this.physics.getVisualSnapshot();
+
+      // Continuous score based on speed & distance
+      this.runScore += snap.speedMs * dt * 2.2;
+      const distBucket = Math.floor(snap.distanceKm / 0.25);
+      if (distBucket > this.distanceCoinBucket) {
+        this.distanceCoinBucket = distBucket;
+        this.saved.progress.coins += 10;
+        this.runCoinsEarned += 10;
+      }
+
+      // Near miss bonus
+      if (snap.nearMisses > this.lastNearMissCount) {
+        this.lastNearMissCount = snap.nearMisses;
+        this.saved.progress.coins += 10;
+        this.runCoinsEarned += 10;
+        this.runScore += 150;
+        this.audio.playCoin();
+        this.ui.showToast('Near Miss! +10 Coins', 1.25, true);
+      }
+
+      // Collectible highway coins
+      const gotCoins = this.world.collectCoins(snap.x, snap.z);
+      if (gotCoins > 0) {
+        const gain = gotCoins * 15;
+        this.saved.progress.coins += gain;
+        this.runCoinsEarned += gain;
+        this.runScore += gotCoins * 80;
+        this.audio.playCoin();
+        this.ui.showToast(`+${gain} Coins`, 0.9, true);
+      }
+
+      // Collision feedback
+      if (snap.lastEvent === 'impact') {
+        this.audio.playImpact(0.95);
+        this._emitSparks(snap.x, 0.55, snap.z - 0.5, snap.lastImpactSide || 1, snap.speedMs);
+        this.ui.showToast('Collision!', 0.9, false);
+      } else if (snap.lastEvent === 'obstacle') {
+        this.audio.playImpact(0.65);
+        this._emitSparks(snap.x, 0.4, snap.z - 0.4, snap.lastImpactSide || 1, snap.speedMs);
+      } else if (snap.lastEvent === 'scrape') {
+        this.audio.playImpact(0.35);
+        this._emitSparks(snap.x, 0.45, snap.z, snap.lastImpactSide || 1, snap.speedMs);
+      }
+
+      this._updateSparks(dt);
+
+      // Update bike & world
+      this.bike.root.position.set(snap.x, 0, snap.z);
+      this.bike.root.rotation.y = snap.heading;
+      this.bike.updateVisuals({
+        speedMs: snap.speedMs,
+        leanAngle: snap.leanAngle,
+        steerVisual: snap.steerVisual,
+        pitchAngle: snap.pitchAngle,
+        suspensionOffset: snap.suspensionOffset,
+        braking: combinedInput.brake || combinedInput.handbrake ? 1 : 0,
+        tuck: combinedInput.tuck ? 1 : 0,
+        rpm: snap.rpm,
+        gear: snap.gear,
+        unit: this.saved.settings.speedUnit,
+        nightFactor: this.nightFactor,
+        dt,
+      });
+
+      this.world.update(snap.z, dt, trafficDensity, true);
+      this.audio.update({
+        rpm: snap.rpm,
+        maxRpm: this.physics.model.maxRpm,
+        throttle: combinedInput.throttle ? 1 : 0,
+        speedKmh: snap.speedKmh,
+        braking: combinedInput.brake || combinedInput.handbrake ? 1 : 0,
+        gear: snap.gear,
+        active: true,
+        dt,
+      });
+
+      this._pushHudUpdate(snap, zone);
+      this._updateCamera(dt, snap);
+
+      // Mission & Game-Over evaluation
+      this.missionElapsedSec += dt;
+      if (snap.integrity <= 0) {
+        this._finishRun({
+          victory: false,
+          title: 'Game Over',
+          reason: 'Your bike took too much damage in traffic.',
+        });
+        return;
+      }
+
+      if (mission.type === 'distance' && snap.distanceKm >= mission.targetValue) {
+        this._finishRun({
+          victory: true,
+          title: 'Target Reached!',
+          reason: `You completed ${mission.targetLabel} and earned a +${mission.rewardCoins} coin bonus.`,
+        });
+        return;
+      }
+
+      if (mission.type === 'survival' && this.missionElapsedSec >= mission.timeLimitSec) {
+        this._finishRun({
+          victory: true,
+          title: 'Survived!',
+          reason: `You survived heavy traffic for ${mission.timeLimitSec} seconds.`,
+        });
+        return;
+      }
+
+      if (mission.type === 'timed') {
+        this.missionTimeLeft -= dt;
+        if (snap.distanceKm >= mission.targetValue) {
+          this._finishRun({
+            victory: true,
+            title: 'Time Trial Cleared!',
+            reason: `Finished with ${Math.ceil(Math.max(0, this.missionTimeLeft))}s remaining.`,
+          });
+          return;
+        }
+        if (this.missionTimeLeft <= 0) {
+          this._finishRun({
+            victory: false,
+            title: 'Time Up',
+            reason: `You reached ${formatDistance(snap.distanceKm, this.saved.settings.speedUnit)} ${getDistanceLabel(this.saved.settings.speedUnit)} before the clock ran out.`,
+          });
+          return;
+        }
+      }
+
+      if (mission.type === 'checkpoints') {
+        this.missionTimeLeft -= dt;
+        if (snap.z <= this.nextCheckpointZ) {
+          this.checkpointsPassed += 1;
+          this.missionTimeLeft += mission.checkpointBonusSec;
+          this.saved.progress.coins += 20;
+          this.runCoinsEarned += 20;
+          this.runScore += 300;
+          this.audio.playCheckpoint();
+          if (this.checkpointsPassed >= mission.targetValue) {
+            this.world.setCheckpoint(false);
+            this._finishRun({
+              victory: true,
+              title: 'Checkpoints Cleared!',
+              reason: `Passed all ${mission.targetValue} highway gates!`,
+            });
+            return;
+          }
+          this.nextCheckpointZ -= mission.checkpointIntervalM;
+          this.world.setCheckpoint(true, this.nextCheckpointZ);
+          this.ui.showToast(`Checkpoint ${this.checkpointsPassed}/${mission.targetValue} · +${mission.checkpointBonusSec}s`, 1.4, true);
+        }
+        if (this.missionTimeLeft <= 0) {
+          this._finishRun({
+            victory: false,
+            title: 'Time Up',
+            reason: `Passed ${this.checkpointsPassed} of ${mission.targetValue} checkpoints.`,
+          });
+          return;
+        }
+      }
+
+      const now = performance.now();
+      if (now - this.lastRecordSaveTime > 4000) {
+        this.lastRecordSaveTime = now;
+        const rec = this.saved.records;
+        if (snap.topSpeedKmh > rec.topSpeedKmh) rec.topSpeedKmh = snap.topSpeedKmh;
+        if (this.runScore > rec.bestScore) rec.bestScore = Math.floor(this.runScore);
+        saveState(this.saved);
+      }
+    } else if (this.mode === 'menu' || this.mode === 'garage' || this.mode === 'gameover') {
+      if (this.revPreviewTimer > 0) {
+        this.revPreviewTimer = Math.max(0, this.revPreviewTimer - dt);
+        this.revPreviewRpm = THREE.MathUtils.damp(
+          this.revPreviewRpm,
+          this.revPreviewTimer > 0.35 ? this.physics.model.maxRpm * 0.94 : 1450,
+          12,
+          dt
+        );
+      } else {
+        this.revPreviewRpm = THREE.MathUtils.damp(this.revPreviewRpm, 1450, 8, dt);
+      }
+
+      const snap = this.physics.getVisualSnapshot();
+      this.bike.updateVisuals({
+        speedMs: 0,
+        leanAngle: 0,
+        steerVisual: 0.08,
+        pitchAngle: 0,
+        braking: 0,
+        tuck: 0,
+        rpm: this.revPreviewRpm,
+        gear: 0,
+        unit: this.saved.settings.speedUnit,
+        nightFactor: this.nightFactor,
+        dt,
+      });
+      this.world.update(0, dt * 0.4, 'off', false);
+      this.audio.update({
+        rpm: this.revPreviewRpm,
+        maxRpm: this.physics.model.maxRpm,
+        throttle: this.revPreviewTimer > 0.35 ? 1 : 0,
+        speedKmh: 0,
+        braking: 0,
+        gear: 0,
+        active: false,
+        dt,
+      });
+      this._updateCamera(dt, snap);
+    } else {
+      this.audio.update({ active: false, dt });
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _afterDraw(cb) {
+    const gl = this.renderer.getContext();
+    if (!gl || !gl.fenceSync) {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) return;
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  _startLoop() {
+    const tick = () => {
+      if (this.disposed) return;
+      const rawDt = this.clock.getDelta();
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+      this._step(dt);
+
+      if (this.isSoftwareGl) {
+        this._afterDraw(tick);
+      } else {
+        this.frameId = requestAnimationFrame(tick);
+      }
+    };
+    tick();
+  }
+
+  dispose() {
+    this.disposed = true;
+    if (this.isSoftwareGl) {
+      window.clearTimeout(this.frameId);
+    } else {
+      cancelAnimationFrame(this.frameId);
+    }
+    this.sparkGeo?.dispose();
+    this.sparkPoints?.material?.dispose();
+    this.envRT?.dispose();
+    this.renderer?.dispose();
+  }
+}
+
+function bootSimulator() {
+  try {
+    window.__realBikeSim = new RealBikeSimulator();
+  } catch (err) {
+    console.error('Boot failed:', err);
+    const status = document.getElementById('loading-status');
+    if (status) status.textContent = `Error: ${err?.message || err}`;
+  }
+}
+
+window.addEventListener('error', (e) => {
+  const status = document.getElementById('loading-status');
+  if (status && e.message) status.textContent = `Error: ${e.message}`;
+});
+
+window.addEventListener('unhandledrejection', (e) => {
+  const status = document.getElementById('loading-status');
+  if (status && e.reason) status.textContent = `Error: ${e.reason?.message || e.reason}`;
+});
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', bootSimulator, { once: true });
+} else {
+  bootSimulator();
+}
