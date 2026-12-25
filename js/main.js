@@ -147,13 +147,13 @@ class RealBikeSimulator {
       },
     });
 
-    this.ui.setLoading(18, 'Initializing WebGL renderer...');
-    if (!this._initRenderer()) {
-      this.ui.showFallback('WebGL 3D graphics could not be initialized in this browser. Enable hardware acceleration or try Chrome, Safari, Edge, or Firefox.');
-      return;
-    }
-
     try {
+      this.ui.setLoading(18, 'Initializing WebGL renderer...');
+      if (!this._initRenderer()) {
+        this.ui.showFallback('WebGL 3D graphics could not be initialized in this browser. Enable hardware acceleration or try Chrome, Safari, Edge, or Firefox.');
+        return;
+      }
+
       this.ui.setLoading(45, 'Building 3D highway & bikes...');
       this._initScene();
       this.ui.setLoading(78, 'Preparing controls & audio...');
@@ -646,6 +646,7 @@ class RealBikeSimulator {
     this.audio.unlock();
     this.audio.playClick();
     this._clearAllInputs();
+    // Always equip an owned bike when entering play
     if (!this.saved.progress.unlockedBikes.includes(this.saved.customization.bikeId)) {
       this.saved.customization.bikeId = this.saved.progress.unlockedBikes[0];
     }
@@ -1354,7 +1355,10 @@ function bootSimulator() {
 
 window.addEventListener('error', (e) => {
   const status = document.getElementById('loading-status');
-  if (status && e.message) status.textContent = `Error: ${e.message}`;
+  if (status && e.message) {
+    const loc = e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : '';
+    status.textContent = `Error: ${e.message}${loc}`;
+  }
 });
 
 window.addEventListener('unhandledrejection', (e) => {
