@@ -759,7 +759,7 @@ export function createShowroomPlatformTexture(maxAniso = 8) {
   tex.anisotropy = Math.max(1, maxAniso);
   return tex;
 }
-  return { texture, update };
+
 }
 
 export function createShowroomPlatformTexture(maxAniso = 8) {
