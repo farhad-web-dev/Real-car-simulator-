@@ -446,4 +446,157 @@ export class GameUI {
       this.el.garageAction.textContent = 'Select & Ride';
       this.el.garageAction.disabled = false;
       this.el.garageAction.classList.remove('btn-locked');
-      this.el.garageStatusNote.textContent = statusMessa
+      this.el.garageStatusNote.textContent = statusMessage || 'Owned · Tap to ride this bike';
+    } else {
+      this.el.garageAction.textContent = 'Ride Now';
+      this.el.garageAction.disabled = false;
+      this.el.garageAction.classList.remove('btn-locked');
+      this.el.garageStatusNote.textContent = statusMessage || 'Drag to inspect bike';
+    }
+
+    const wrap = this.el.garageOptions;
+    wrap.innerHTML = '';
+
+    if (this.garageTab === 'model') {
+      BIKE_MODELS.forEach((b) => {
+        const isOwned = progress.unlockedBikes.includes(b.id);
+        const isPreview = activeBikeId === b.id;
+        const isEq = customization.bikeId === b.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `option-card bike-card${isPreview ? ' active' : ''}${!isOwned ? ' locked' : ''}`;
+        const tag = isEq ? 'Equipped' : isOwned ? 'Owned' : `${b.price} Coins`;
+        btn.innerHTML = `<span class="bk-name">${b.name}</span><span class="bk-tag">${tag}</span>`;
+        btn.addEventListener('click', () => this.cb.onPreviewBike(b.id));
+        wrap.appendChild(btn);
+      });
+    } else if (this.garageTab === 'paint') {
+      PAINT_PRESETS.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `option-card${customization.paintId === p.id ? ' active' : ''}`;
+        const sw = document.createElement('span');
+        sw.className = 'option-swatch';
+        sw.style.background = p.primary;
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(p.name));
+        btn.addEventListener('click', () => this.cb.onCustomize('paintId', p.id));
+        wrap.appendChild(btn);
+      });
+    } else if (this.garageTab === 'rims') {
+      RIM_PRESETS.forEach((r) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `option-card${customization.rimId === r.id ? ' active' : ''}`;
+        const sw = document.createElement('span');
+        sw.className = 'option-swatch';
+        sw.style.background = r.color;
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(r.name));
+        btn.addEventListener('click', () => this.cb.onCustomize('rimId', r.id));
+        wrap.appendChild(btn);
+      });
+    } else if (this.garageTab === 'visor') {
+      VISOR_PRESETS.forEach((v) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `option-card${customization.visorId === v.id ? ' active' : ''}`;
+        const sw = document.createElement('span');
+        sw.className = 'option-swatch';
+        sw.style.background = v.color;
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(v.name));
+        btn.addEventListener('click', () => this.cb.onCustomize('visorId', v.id));
+        wrap.appendChild(btn);
+      });
+    }
+  }
+
+  updateHudButtons(cameraIndex, headlightsOn) {
+    const cam = CAMERA_MODES[cameraIndex] || CAMERA_MODES[0];
+    this.el.btnHudCam.textContent = `Cam: ${cam.label}`;
+    this.el.btnHudLights.classList.toggle('active', headlightsOn);
+  }
+
+  showGameOver({ victory, title, reason, score, bestScore, coinsEarned, distanceKm, unit, hasNextMission }) {
+    this.el.goKicker.textContent = victory ? 'Mission Complete' : 'Run Ended';
+    this.el.goKicker.classList.toggle('kicker-good', victory);
+    this.el.goTitle.textContent = title;
+    this.el.goReason.textContent = reason;
+    this.el.goScore.textContent = Math.floor(score).toLocaleString();
+    this.el.goBestScore.textContent = Math.floor(bestScore).toLocaleString();
+    this.el.goCoins.textContent = `+${Math.floor(coinsEarned)}`;
+    this.el.goDist.textContent = `${formatDistance(distanceKm, unit)} ${getDistanceLabel(unit)}`;
+    this.el.btnGoNext.classList.toggle('hidden', !(victory && hasNextMission));
+  }
+
+  updateHudTelemetry(snap, model, unit, zone, hudExtra) {
+    if (zone && zone.label && zone.label !== this.lastZoneStr) {
+      this.lastZoneStr = zone.label;
+      if (this.el.hudZone) this.el.hudZone.textContent = zone.label;
+    }
+
+    const speedStr = String(formatSpeed(snap.speedKmh, unit));
+    if (speedStr !== this.lastSpeedStr) {
+      this.lastSpeedStr = speedStr;
+      this.el.hudSpeed.textContent = speedStr;
+    }
+
+    const gearStr = String(snap.gear);
+    if (gearStr !== this.lastGearStr) {
+      this.lastGearStr = gearStr;
+      this.el.hudGear.textContent = gearStr;
+    }
+
+    const rpmRounded = Math.round(snap.rpm / 50) * 50;
+    const rpmStr = `${rpmRounded.toLocaleString()} RPM`;
+    if (rpmStr !== this.lastRpmStr) {
+      this.lastRpmStr = rpmStr;
+      this.el.hudRpm.textContent = rpmStr;
+    }
+
+    const ratio = Math.max(0, Math.min(1, snap.rpm / model.maxRpm));
+    this.el.tachoFill.style.strokeDashoffset = String(276 * (1 - ratio));
+    this.el.tachoFill.classList.toggle('redline', snap.rpm >= model.redlineRpm);
+
+    const distStr = formatDistance(snap.distanceKm, unit);
+    if (distStr !== this.lastDistStr) {
+      this.lastDistStr = distStr;
+      this.el.hudDist.textContent = distStr;
+      this.el.pauseDist.textContent = distStr;
+    }
+
+    this.el.pauseTop.textContent = String(formatSpeed(snap.topSpeedKmh, unit));
+
+    if (hudExtra) {
+      const coinsStr = String(hudExtra.totalCoins);
+      if (coinsStr !== this.lastCoinsStr) {
+        this.lastCoinsStr = coinsStr;
+        this.el.hudCoins.textContent = coinsStr;
+      }
+
+      const scoreStr = Math.floor(hudExtra.runScore).toLocaleString();
+      if (scoreStr !== this.lastScoreStr) {
+        this.lastScoreStr = scoreStr;
+        this.el.hudScore.textContent = scoreStr;
+        this.el.pauseScore.textContent = scoreStr;
+      }
+
+      if (hudExtra.missionName !== this.lastMissionName) {
+        this.lastMissionName = hudExtra.missionName;
+        this.el.hudMissionName.textContent = hudExtra.missionName;
+      }
+      if (hudExtra.missionStat !== this.lastMissionStat) {
+        this.lastMissionStat = hudExtra.missionStat;
+        this.el.hudMissionStat.textContent = hudExtra.missionStat;
+      }
+      this.el.hudMissionFill.style.width = `${Math.max(0, Math.min(100, hudExtra.missionPct * 100))}%`;
+    }
+
+    const integrityPct = Math.max(0, Math.min(100, snap.integrity));
+    this.el.hudIntegrityFill.style.width = `${integrityPct}%`;
+    this.el.hudIntegrityFill.classList.toggle('low', integrityPct <= 35);
+
+    this.el.hudHint.classList.toggle('dim', snap.speedKmh > 60);
+  }
+}
